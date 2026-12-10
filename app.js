@@ -2476,10 +2476,20 @@
         'Content-Type': 'application/json'
       };
       let url = `${baseUrl}/chat/completions`;
+      // Yandex Cloud Function proxy URL should be used as-is (it already forwards to Yandex API)
+      if (provider === 'yandex' && baseUrl.includes('functions.yandexcloud.net')) {
+        url = baseUrl.replace(/\/+$/, '');
+      }
 
       if (provider === 'yandex') {
-        // Yandex supports Api-Key and also Bearer; use Bearer for OpenAI-compat
-        headers['Authorization'] = `Bearer ${apiKey}`;
+        if (baseUrl.includes('functions.yandexcloud.net')) {
+          // Yandex Cloud Functions platform intercepts Authorization header,
+          // so pass the key via a custom header and let our proxy function map it.
+          headers['X-YC-Api-Key'] = apiKey;
+        } else {
+          // Yandex supports Api-Key and also Bearer; use Bearer for OpenAI-compat
+          headers['Authorization'] = `Bearer ${apiKey}`;
+        }
         if (folderId) {
           headers['OpenAI-Project'] = folderId;
           headers['x-folder-id'] = folderId;
