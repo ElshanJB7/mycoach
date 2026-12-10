@@ -707,9 +707,11 @@
       version: 1,
       profile,
       settings: {
+        provider: 'openai_compatible',
         apiKey: '',
         apiBaseUrl: 'https://api.openai.com/v1',
         model: 'gpt-4o-mini',
+        folderId: '',
         reminders: { workout: false, water: false, meal: false }
       },
       workouts: {
@@ -762,6 +764,9 @@
     const merged = { ...defaults, ...loaded };
     merged.profile = { ...defaults.profile, ...(loaded.profile || {}) };
     merged.settings = { ...defaults.settings, ...(loaded.settings || {}) };
+    // Backward compat
+    if (!merged.settings.provider) merged.settings.provider = 'openai_compatible';
+    if (merged.settings.folderId === undefined) merged.settings.folderId = '';
     merged.settings.reminders = { ...defaults.settings.reminders, ...((loaded.settings || {}).reminders || {}) };
     merged.workouts = { ...defaults.workouts, ...(loaded.workouts || {}) };
     merged.nutrition = { ...defaults.nutrition, ...(loaded.nutrition || {}) };
@@ -2040,9 +2045,10 @@
     sub.textContent = hasKey ? 'Режим ИИ: ответы через API' : 'Режим без ключа: встроенный планировщик';
 
     const hint = document.getElementById('chatKeyHint');
+    const providerName = state.settings.provider === 'yandex' ? 'Yandex AI Studio' : state.settings.provider === 'gigachat' ? 'GigaChat' : 'OpenAI-совместимый API';
     hint.textContent = hasKey
-      ? `ИИ включён (${state.settings.model || 'модель по умолчанию'}). Ключ хранится только в этом браузере.`
-      : 'Режим без API-ключа: встроенный планировщик. Добавьте ключ в настройках для живых ответов ИИ.';
+      ? `ИИ включён (${providerName}, ${state.settings.model || 'модель по умолчанию'}). Ключ хранится только в этом браузере.`
+      : 'Режим без API-ключа: встроенный планировщик. Для живых ответов можно подключить Yandex AI Studio (для России) или другой OpenAI-совместимый API в настройках.';
 
     // Top pill on Today
     const aiStatusPill = document.getElementById('aiStatusPill');
@@ -2370,13 +2376,78 @@
     if (el) el.remove();
   }
 
+  let gigachatTokenCache = { token: null, expiresAt: 0, key: '' };
+
+  async function getGigaChatToken(authKey) {
+    const now = Date.now();
+    if (gigachatTokenCache.token && gigachatTokenCache.key === authKey && gigachatTokenCache.expiresAt - now > 60_000) {
+      return gigachatTokenCache.token;
+    }
+    // OAuth token exchange
+    const rqUID = (crypto && crypto.randomUUID) ? crypto.randomUUID() : uid('rq');
+    const scope = 'GIGACHAT_API_PERS';
+    const res = await fetch('https://ngw.devices.sberbank.ru:9443/api/v2/oauth', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json',
+        'RqUID': rqUID,
+        'Authorization': `Basic ${authKey}`
+      },
+      body: `scope=${encodeURIComponent(scope)}`
+    });
+    if (!res.ok) {
+      let msg = `Ошибка получения токена GigaChat (${res.status})`;
+      try { const d = await res.json(); if (d.message || d.error_description) msg += `: ${d.message || d.error_description}`; } catch (e) {}
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    const token = data.access_token;
+    const expiresAt = data.expires_at ? Number(data.expires_at) : (now + 25 * 60 * 1000);
+    if (!token) throw new Error('GigaChat не вернул access_token.');
+    gigachatTokenCache = { token, expiresAt, key: authKey };
+    return token;
+  }
+
+  function buildAIRequestConfig(userText) {
+    const provider = state.settings.provider || 'openai_compatible';
+    const apiKey = (state.settings.apiKey || '').trim();
+    const folderId = (state.settings.folderId || '').trim();
+    let baseUrl = (state.settings.apiBaseUrl || '').trim().replace(/\/+$/, '');
+    let model = (state.settings.model || '').trim();
+
+    if (provider === 'yandex') {
+      if (!baseUrl) baseUrl = 'https://llm.api.cloud.yandex.net/v1';
+      if (!model) model = 'yandexgpt-lite/latest';
+      // Build model URI if needed
+      if (folderId && !model.startsWith('gpt://') && !model.includes('/')) {
+        // e.g. "yandexgpt-lite" -> "gpt://<folder>/yandexgpt-lite/latest"
+        model = `gpt://${folderId}/${model}/latest`;
+      } else if (folderId && !model.startsWith('gpt://') && model.includes('/')) {
+        // e.g. "yandexgpt-lite/latest"
+        model = `gpt://${folderId}/${model}`;
+      }
+    } else if (provider === 'gigachat') {
+      if (!baseUrl) baseUrl = 'https://gigachat.devices.sberbank.ru/api/v1';
+      if (!model) model = 'GigaChat';
+    } else {
+      if (!baseUrl) baseUrl = 'https://api.openai.com/v1';
+      if (!model) model = 'gpt-4o-mini';
+    }
+
+    return { provider, apiKey, folderId, baseUrl, model };
+  }
+
   async function sendToAI(userText) {
-    const apiKey = state.settings.apiKey?.trim();
-    const baseUrl = (state.settings.apiBaseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
-    const model = (state.settings.model || 'gpt-4o-mini').trim();
+    const cfg = buildAIRequestConfig(userText);
+    const { provider, apiKey, folderId, baseUrl, model } = cfg;
 
     if (!apiKey) {
       addAssistantMessage('API-ключ не задан. Добавьте его в настройках или используйте встроенный планировщик.');
+      return;
+    }
+    if (provider === 'yandex' && !folderId) {
+      addAssistantMessage('Для Yandex AI Studio нужен Folder ID (ID каталога). Укажите его в настройках.');
       return;
     }
 
@@ -2392,7 +2463,6 @@
         .slice(-20)
         .map(m => ({ role: m.role, content: m.content }));
 
-      // Ensure the latest user message is included (it already is)
       const payload = {
         model,
         messages: [
@@ -2402,12 +2472,36 @@
         temperature: 0.7
       };
 
-      const response = await fetch(`${baseUrl}/chat/completions`, {
+      let headers = {
+        'Content-Type': 'application/json'
+      };
+      let url = `${baseUrl}/chat/completions`;
+
+      if (provider === 'yandex') {
+        // Yandex supports Api-Key and also Bearer; use Bearer for OpenAI-compat
+        headers['Authorization'] = `Bearer ${apiKey}`;
+        if (folderId) {
+          headers['OpenAI-Project'] = folderId;
+          headers['x-folder-id'] = folderId;
+        }
+      } else if (provider === 'gigachat') {
+        // Exchange auth key for access token
+        let token;
+        try {
+          token = await getGigaChatToken(apiKey);
+        } catch (tokenErr) {
+          hideTypingIndicator();
+          addAssistantMessage(`Не удалось получить токен GigaChat.\n\n${tokenErr.message || tokenErr}\n\nВажно: официальный GigaChat API часто блокирует прямые запросы из браузера (CORS/сертификаты). Поэтому из PWA на iPhone он может не подключиться. Для России обычно проще подключить Yandex AI Studio.`);
+          return;
+        }
+        headers['Authorization'] = `Bearer ${token}`;
+      } else {
+        headers['Authorization'] = `Bearer ${apiKey}`;
+      }
+
+      const response = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
+        headers,
         body: JSON.stringify(payload)
       });
 
@@ -2415,13 +2509,13 @@
         let errText = `Ошибка API (${response.status})`;
         try {
           const errData = await response.json();
-          const msg = errData?.error?.message || errData?.message;
+          const msg = errData?.error?.message || errData?.message || errData?.detail;
           if (msg) errText += `: ${msg}`;
         } catch (e) {
           // ignore
         }
         hideTypingIndicator();
-        addAssistantMessage(`Не удалось получить ответ от ИИ.\n\n${errText}\n\nПроверьте API-ключ, URL и модель в настройках. Пока можно пользоваться встроенным планировщиком.`);
+        addAssistantMessage(`Не удалось получить ответ от ИИ.\n\n${errText}\n\nПроверьте ключ, URL, модель и настройки провайдера. Пока можно пользоваться встроенным планировщиком.`);
         return;
       }
 
@@ -2432,14 +2526,17 @@
         addAssistantMessage('ИИ вернул пустой ответ. Попробуйте ещё раз или уточните запрос.');
       } else {
         addAssistantMessage(content);
-        // Try to apply simple side effects based on AI conversation? No, risky.
-        // But we can detect if user asked to create plan/menu and the AI responded - we don't auto-parse.
       }
     } catch (err) {
       console.error('AI request failed', err);
       hideTypingIndicator();
       const msg = (err && err.message) ? err.message : String(err);
-      addAssistantMessage(`Не удалось подключиться к API.\n\n${msg}\n\nВозможные причины: неверный ключ/URL, нет доступа к сети, или ограничение CORS у провайдера. Проверьте настройки. Для OpenAI обычно работает URL https://api.openai.com/v1 и модель gpt-4o-mini.`);
+      const corsHint = (provider === 'gigachat')
+        ? '\n\nПохоже на блокировку браузера (CORS/сертификат). GigaChat API плохо подходит для прямых запросов из PWA. Рекомендую Yandex AI Studio или встроенный планировщик.'
+        : (provider === 'yandex')
+          ? '\n\nПроверьте API-ключ, Folder ID, модель и Base URL. Если это CORS/сеть — попробуйте ещё раз или используйте встроенный планировщик.'
+          : '\n\nПроверьте API-ключ, Base URL и модель. Для OpenAI обычно: https://api.openai.com/v1 и модель gpt-4o-mini.';
+      addAssistantMessage(`Не удалось подключиться к API.\n\n${msg}${corsHint}`);
     } finally {
       sendBtn.disabled = false;
     }
@@ -2450,6 +2547,7 @@
   // --------------------------------------------------
   function openSettingsModal() {
     const s = state.settings;
+    const provider = s.provider || 'openai_compatible';
     openModal({
       kicker: 'НАСТРОЙКИ',
       title: 'Настройки приложения',
@@ -2461,9 +2559,23 @@
           </div>
           <div class="form-grid">
             <div class="form-group full">
-              <label class="input-label" for="settingsApiKey">API-ключ (OpenAI или совместимый)</label>
-              <input type="password" id="settingsApiKey" class="input" placeholder="sk-..." value="${escapeHtml(s.apiKey || '')}" autocomplete="off">
+              <label class="input-label" for="settingsProvider">Сервис (провайдер)</label>
+              <select id="settingsProvider" class="select">
+                <option value="openai_compatible" ${provider === 'openai_compatible' ? 'selected' : ''}>OpenAI-совместимый (OpenAI, DeepSeek и др.)</option>
+                <option value="yandex" ${provider === 'yandex' ? 'selected' : ''}>Yandex AI Studio (Россия)</option>
+                <option value="gigachat" ${provider === 'gigachat' ? 'selected' : ''}>GigaChat Сбер (экспериментально)</option>
+              </select>
+              <div class="input-hint" id="providerHint"></div>
+            </div>
+            <div class="form-group full">
+              <label class="input-label" for="settingsApiKey">API-ключ / ключ авторизации</label>
+              <input type="password" id="settingsApiKey" class="input" placeholder="Вставьте ключ" value="${escapeHtml(s.apiKey || '')}" autocomplete="off">
               <div class="input-hint">Без ключа приложение работает в режиме встроенного планировщика.</div>
+            </div>
+            <div class="form-group" id="folderIdGroup">
+              <label class="input-label" for="settingsFolderId">Folder ID (для Yandex)</label>
+              <input type="text" id="settingsFolderId" class="input" placeholder="b1g..." value="${escapeHtml(s.folderId || '')}">
+              <div class="input-hint">Нужен для Yandex AI Studio (ID каталога).</div>
             </div>
             <div class="form-group">
               <label class="input-label" for="settingsBaseUrl">Base URL</label>
@@ -2474,6 +2586,7 @@
               <input type="text" id="settingsModel" class="input" placeholder="gpt-4o-mini" value="${escapeHtml(s.model || 'gpt-4o-mini')}">
             </div>
           </div>
+          <div class="settings-note" id="providerNote" style="margin-top:14px;"></div>
         </div>
         <div class="modal-divider"></div>
         <div class="modal-section">
@@ -2532,6 +2645,36 @@
       `
     });
 
+    const providerEl = document.getElementById('settingsProvider');
+    const baseUrlEl = document.getElementById('settingsBaseUrl');
+    const modelEl = document.getElementById('settingsModel');
+    const folderGroup = document.getElementById('folderIdGroup');
+    const providerNote = document.getElementById('providerNote');
+    const providerHint = document.getElementById('providerHint');
+
+    function applyProviderUI() {
+      const v = providerEl.value;
+      if (v === 'yandex') {
+        folderGroup.style.display = '';
+        if (!baseUrlEl.value || baseUrlEl.value.includes('openai.com')) baseUrlEl.value = 'https://llm.api.cloud.yandex.net/v1';
+        if (!modelEl.value || modelEl.value === 'gpt-4o-mini') modelEl.value = 'yandexgpt-lite/latest';
+        providerHint.textContent = 'Для России. Нужны API-ключ и Folder ID (ID каталога).';
+        providerNote.innerHTML = 'Yandex AI Studio: укажи API-ключ, Folder ID (каталог) и модель. Пример модели: <b>yandexgpt-lite/latest</b> или <b>yandexgpt/latest</b>. Если модель не сработает, попробуй формат <code>gpt://&lt;folder_id&gt;/yandexgpt-lite/latest</code>.';
+      } else if (v === 'gigachat') {
+        folderGroup.style.display = 'none';
+        if (!baseUrlEl.value || baseUrlEl.value.includes('openai.com') || baseUrlEl.value.includes('yandex')) baseUrlEl.value = 'https://gigachat.devices.sberbank.ru/api/v1';
+        if (!modelEl.value || modelEl.value === 'gpt-4o-mini' || modelEl.value.startsWith('yandex')) modelEl.value = 'GigaChat';
+        providerHint.textContent = 'Экспериментально: из браузера GigaChat может блокироваться (CORS).';
+        providerNote.innerHTML = 'GigaChat (Сбер): вставь <b>ключ авторизации</b> из кабинета GigaChat API. Важно: официальный GigaChat API часто блокирует прямые запросы из браузера (CORS), поэтому этот режим может не заработать в PWA. Если не заработает — лучше использовать Yandex AI Studio или встроенный планировщик.';
+      } else {
+        folderGroup.style.display = 'none';
+        providerHint.textContent = 'Подойдёт для OpenAI, DeepSeek, OpenRouter и других совместимых сервисов.';
+        providerNote.innerHTML = 'Для OpenAI обычно: Base URL <code>https://api.openai.com/v1</code>, модель <code>gpt-4o-mini</code>. Для других сервисов используй их Base URL и название модели.';
+      }
+    }
+    providerEl.addEventListener('change', applyProviderUI);
+    applyProviderUI();
+
     // Wire modal buttons
     document.getElementById('cancelSettingsBtn').onclick = closeModal;
     document.getElementById('saveSettingsBtn').onclick = saveSettingsFromModal;
@@ -2547,17 +2690,21 @@
   }
 
   function saveSettingsFromModal() {
+    const provider = document.getElementById('settingsProvider').value;
     const apiKey = document.getElementById('settingsApiKey').value.trim();
-    const apiBaseUrl = document.getElementById('settingsBaseUrl').value.trim() || 'https://api.openai.com/v1';
-    const model = document.getElementById('settingsModel').value.trim() || 'gpt-4o-mini';
+    const apiBaseUrl = document.getElementById('settingsBaseUrl').value.trim() || (provider === 'yandex' ? 'https://llm.api.cloud.yandex.net/v1' : provider === 'gigachat' ? 'https://gigachat.devices.sberbank.ru/api/v1' : 'https://api.openai.com/v1');
+    const model = document.getElementById('settingsModel').value.trim() || (provider === 'yandex' ? 'yandexgpt-lite/latest' : provider === 'gigachat' ? 'GigaChat' : 'gpt-4o-mini');
+    const folderId = (document.getElementById('settingsFolderId')?.value || '').trim();
     const name = document.getElementById('settingsName').value.trim();
     const goal = document.getElementById('settingsGoal').value;
     const place = document.getElementById('settingsPlace').value;
     const level = document.getElementById('settingsLevel').value;
 
+    state.settings.provider = provider;
     state.settings.apiKey = apiKey;
     state.settings.apiBaseUrl = apiBaseUrl;
     state.settings.model = model;
+    state.settings.folderId = folderId;
     state.profile.name = name;
     state.profile.goal = goal;
     state.profile.place = place;

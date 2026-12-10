@@ -1,5 +1,5 @@
 /* MyCoach Service Worker - simple offline cache */
-const CACHE_NAME = 'mycoach-v1';
+const CACHE_NAME = 'mycoach-v2';
 const ASSETS = [
   './',
   './index.html',
