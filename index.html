@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0B0D10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MyCoach">
+  <meta name="description" content="MyCoach — персональный фитнес-тренер: тренировки, питание, прогресс и ИИ-ассистент.">
+  <title>MyCoach — персональный фитнес-тренер</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Splash / loading -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <div class="splash-inner">
+      <div class="splash-logo">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#C6FF4D"/>
+              <stop offset="100%" stop-color="#7CFF6B"/>
+            </linearGradient>
+          </defs>
+          <rect x="6" y="6" width="52" height="52" rx="18" fill="#181C23" stroke="rgba(255,255,255,0.08)"/>
+          <path d="M20 38L28.5 24L35 32L44 20" stroke="url(#lg1)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="44" cy="20" r="2.6" fill="#C6FF4D"/>
+          <path d="M18 44H46" stroke="rgba(255,255,255,0.18)" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="splash-title">MyCoach</div>
+      <div class="splash-sub">Твой персональный тренер</div>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+    <!-- Sidebar / desktop nav -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#C6FF4D"/>
+                <stop offset="100%" stop-color="#7CFF6B"/>
+              </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="52" height="52" rx="18" fill="#20262F" stroke="rgba(255,255,255,0.08)"/>
+            <path d="M20 38L28.5 24L35 32L44 20" stroke="url(#lg2)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="44" cy="20" r="2.6" fill="#C6FF4D"/>
+          </svg>
+        </div>
+        <span class="brand-name">MyCoach</span>
+      </div>
+      <nav class="sidebar-nav" aria-label="Основная навигация">
+        <button class="side-nav-btn active" data-tab="today">
+          <span class="nav-icon" data-icon="home"></span>
+          <span>Сегодня</span>
+        </button>
+        <button class="side-nav-btn" data-tab="workouts">
+          <span class="nav-icon" data-icon="dumbbell"></span>
+          <span>Тренировки</span>
+        </button>
+        <button class="side-nav-btn" data-tab="chat">
+          <span class="nav-icon" data-icon="spark"></span>
+          <span>Ассистент</span>
+        </button>
+        <button class="side-nav-btn" data-tab="nutrition">
+          <span class="nav-icon" data-icon="nutrition"></span>
+          <span>Питание</span>
+        </button>
+        <button class="side-nav-btn" data-tab="progress">
+          <span class="nav-icon" data-icon="chart"></span>
+          <span>Прогресс</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="side-nav-btn" id="sidebarSettingsBtn">
+          <span class="nav-icon" data-icon="settings"></span>
+          <span>Настройки</span>
+        </button>
+        <div class="sidebar-profile" id="sidebarProfile">
+          <div class="avatar" id="sidebarAvatar">Я</div>
+          <div class="sidebar-profile-meta">
+            <div class="sidebar-profile-name" id="sidebarProfileName">Профиль</div>
+            <div class="sidebar-profile-sub" id="sidebarProfileSub">Настроить цель</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-greeting">
+            <p class="eyebrow" id="topbarEyebrow">ПЕРСОНАЛЬНЫЙ ТРЕНЕР</p>
+            <h1 class="topbar-title" id="topbarTitle">Сегодня</h1>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="icon-btn" id="quickAddBtn" aria-label="Быстрая заметка" title="Быстрая заметка">
+            <span class="nav-icon" data-icon="plus"></span>
+          </button>
+          <button class="icon-btn" id="settingsTopBtn" aria-label="Настройки" title="Настройки">
+            <span class="nav-icon" data-icon="settings"></span>
+          </button>
+          <button class="avatar-btn" id="profileTopBtn" aria-label="Профиль">
+            <span class="avatar" id="topAvatar">Я</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="mainContent">
+        <!-- TODAY TAB -->
+        <section class="tab-page active" id="tab-today">
+          <div class="page-stack">
+            <!-- Hero summary -->
+            <div class="hero-card" id="todayHero">
+              <div class="hero-copy">
+                <p class="hero-kicker" id="heroKicker">ГОТОВЫ К ТРЕНИРОВКЕ?</p>
+                <h2 class="hero-title" id="heroTitle">Соберём план под вас</h2>
+                <p class="hero-text" id="heroText">Ответьте на пару вопросов ассистенту — и MyCoach подготовит тренировку, питание и цели на день.</p>
+                <div class="hero-actions">
+                  <button class="btn-primary" id="heroPrimaryBtn">
+                    <span class="btn-icon" data-icon="spark"></span>
+                    <span>Настроить план</span>
+                  </button>
+                  <button class="btn-secondary" id="heroSecondaryBtn">
+                    <span>Открыть тренировку</span>
+                  </button>
+                </div>
+              </div>
+              <div class="hero-visual" aria-hidden="true">
+                <div class="hero-ring-wrap">
+                  <svg class="hero-ring" viewBox="0 0 160 160">
+                    <defs>
+                      <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#C6FF4D"/>
+                        <stop offset="100%" stop-color="#7CFF6B"/>
+                      </linearGradient>
+                    </defs>
+                    <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="12"/>
+                    <circle id="heroRingProgress" cx="80" cy="80" r="68" fill="none" stroke="url(#ringGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="427.3" stroke-dashoffset="320" transform="rotate(-90 80 80)"/>
+                  </svg>
+                  <div class="hero-ring-center">
+                    <div class="hero-ring-value" id="heroRingValue">0%</div>
+                    <div class="hero-ring-label">день</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick stats -->
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon lime" data-icon="flame"></span>
+                  <span class="stat-label">Калории</span>
+                </div>
+                <div class="stat-value" id="statCalories">—</div>
+                <div class="stat-sub" id="statCaloriesSub">цель не задана</div>
+                <div class="stat-bar"><div class="stat-bar-fill lime" id="statCaloriesBar" style="width:0%"></div></div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon blue" data-icon="water"></span>
+                  <span class="stat-label">Вода</span>
+                </div>
+                <div class="stat-value" id="statWater">0 / 2.5 л</div>
+                <div class="stat-sub" id="statWaterSub">добавьте стакан</div>
+                <div class="stat-bar"><div class="stat-bar-fill blue" id="statWaterBar" style="width:0%"></div></div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon orange" data-icon="dumbbell"></span>
+                  <span class="stat-label">Тренировка</span>
+                </div>
+                <div class="stat-value" id="statWorkout">—</div>
+                <div class="stat-sub" id="statWorkoutSub">план на сегодня</div>
+                <div class="stat-bar"><div class="stat-bar-fill orange" id="statWorkoutBar" style="width:0%"></div></div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon purple" data-icon="streak"></span>
+                  <span class="stat-label">Серия</span>
+                </div>
+                <div class="stat-value" id="statStreak">0 дней</div>
+                <div class="stat-sub" id="statStreakSub">держите ритм</div>
+                <div class="stat-bar"><div class="stat-bar-fill purple" id="statStreakBar" style="width:0%"></div></div>
+              </div>
+            </div>
+
+            <!-- Two-column row -->
+            <div class="grid-2">
+              <!-- Today's workout -->
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">ПЛАН НА СЕГОДНЯ</p>
+                    <h3 class="panel-title">Тренировка</h3>
+                  </div>
+                  <button class="btn-ghost" id="todayWorkoutOpenBtn">Открыть</button>
+                </div>
+                <div id="todayWorkoutCard" class="today-workout-card">
+                  <!-- JS render -->
+                </div>
+              </div>
+
+              <!-- Wellness + water -->
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">САМОЧУВСТВИЕ</p>
+                    <h3 class="panel-title">Как вы сегодня?</h3>
+                  </div>
+                  <span class="pill" id="todayDatePill"></span>
+                </div>
+                <div class="wellness-block">
+                  <p class="muted small-label">Энергия</p>
+                  <div class="mood-row" id="energyRow">
+                    <button class="mood-btn" data-energy="1">😴</button>
+                    <button class="mood-btn" data-energy="2">😐</button>
+                    <button class="mood-btn" data-energy="3">🙂</button>
+                    <button class="mood-btn" data-energy="4">💪</button>
+                    <button class="mood-btn" data-energy="5">🔥</button>
+                  </div>
+                  <div class="water-quick">
+                    <div class="water-quick-top">
+                      <div>
+                        <p class="muted small-label">Вода за день</p>
+                        <p class="water-quick-value"><span id="waterQuickValue">0</span> <span class="muted">/ <span id="waterQuickTarget">2500</span> мл</span></p>
+                      </div>
+                      <button class="btn-small" id="addWaterBtn">+ 250 мл</button>
+                    </div>
+                    <div class="water-cups" id="waterCups">
+                      <!-- JS render -->
+                    </div>
+                  </div>
+                  <div class="wellness-note-wrap">
+                    <label class="muted small-label" for="wellnessNote">Заметка о самочувствии</label>
+                    <div class="inline-input-row">
+                      <input type="text" id="wellnessNote" class="input" placeholder="Например: слегка болит плечо, спал 7 часов">
+                      <button class="btn-small secondary" id="saveWellnessBtn">Сохранить</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Nutrition today + AI quick actions -->
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">ПИТАНИЕ</p>
+                    <h3 class="panel-title">Сегодня по плану</h3>
+                  </div>
+                  <button class="btn-ghost" id="todayNutritionOpenBtn">Открыть</button>
+                </div>
+                <div id="todayNutritionCard" class="today-nutrition-card">
+                  <!-- JS render -->
+                </div>
+              </div>
+
+              <div class="panel panel-accent">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">ИИ-АССИСТЕНТ</p>
+                    <h3 class="panel-title">Быстрые команды</h3>
+                  </div>
+                  <span class="pill lime-pill" id="aiStatusPill">Без ключа</span>
+                </div>
+                <p class="muted panel-lead">Спросите тренера — он учтёт ваш профиль, цель и ограничения.</p>
+                <div class="quick-actions-grid">
+                  <button class="quick-action-btn" data-quick-prompt="Составь мне тренировку на сегодня с учётом моего профиля и самочувствия.">
+                    <span class="qa-icon" data-icon="dumbbell"></span>
+                    <span>Тренировка на сегодня</span>
+                  </button>
+                  <button class="quick-action-btn" data-quick-prompt="Составь план питания на сегодня под мою цель и мои ограничения.">
+                    <span class="qa-icon" data-icon="nutrition"></span>
+                    <span>План питания</span>
+                  </button>
+                  <button class="quick-action-btn" data-quick-prompt="У меня есть небольшая проблема со здоровьем. Подскажи, какие упражнения мне стоит заменить и чего избегать.">
+                    <span class="qa-icon" data-icon="health"></span>
+                    <span>Учесть здоровье</span>
+                  </button>
+                  <button class="quick-action-btn" data-quick-prompt="Перестрой мой недельный план тренировок: баланс дома и зала, с учётом моего уровня.">
+                    <span class="qa-icon" data-icon="calendar"></span>
+                    <span>План на неделю</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- WORKOUTS TAB -->
+        <section class="tab-page" id="tab-workouts">
+          <div class="page-stack">
+            <div class="panel">
+              <div class="panel-header panel-header-wrap">
+                <div>
+                  <p class="panel-kicker">ПРОГРАММА</p>
+                  <h3 class="panel-title">Тренировки</h3>
+                  <p class="muted panel-lead">План на неделю, режим дома/зал, замены упражнений и трекинг выполнения.</p>
+                </div>
+                <div class="header-actions">
+                  <div class="segmented" id="placeToggle">
+                    <button class="segmented-btn active" data-place="home">Дом</button>
+                    <button class="segmented-btn" data-place="gym">Зал</button>
+                    <button class="segmented-btn" data-place="both">Оба</button>
+                  </div>
+                  <button class="btn-primary btn-compact" id="generateWorkoutPlanBtn">
+                    <span class="btn-icon" data-icon="spark"></span>
+                    <span>Собрать план</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="week-strip" id="weekStrip">
+              <!-- JS render -->
+            </div>
+
+            <div class="grid-2 workout-layout">
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker" id="selectedDayKicker">ДЕНЬ</p>
+                    <h3 class="panel-title" id="selectedDayTitle">План тренировки</h3>
+                  </div>
+                  <div class="header-actions">
+                    <button class="btn-ghost" id="swapWorkoutModeBtn">Заменить на дом/зал</button>
+                    <button class="btn-primary btn-compact" id="startWorkoutBtn">Начать</button>
+                  </div>
+                </div>
+                <div class="workout-meta-row" id="workoutMetaRow">
+                  <!-- JS render -->
+                </div>
+                <div class="exercise-list" id="exerciseList">
+                  <!-- JS render -->
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">ВЫПОЛНЕНИЕ</p>
+                    <h3 class="panel-title">Таймер и подходы</h3>
+                  </div>
+                  <button class="btn-ghost" id="resetSessionBtn">Сбросить</button>
+                </div>
+                <div class="session-box">
+                  <div class="timer-card">
+                    <div class="timer-label">Отдых</div>
+                    <div class="timer-value" id="restTimerValue">01:00</div>
+                    <div class="timer-controls">
+                      <button class="btn-small secondary" id="timerMinusBtn">-15с</button>
+                      <button class="btn-small" id="timerStartPauseBtn">Старт</button>
+                      <button class="btn-small secondary" id="timerPlusBtn">+15с</button>
+                    </div>
+                    <div class="timer-presets">
+                      <button class="chip-btn" data-rest="45">45с</button>
+                      <button class="chip-btn active" data-rest="60">60с</button>
+                      <button class="chip-btn" data-rest="90">90с</button>
+                      <button class="chip-btn" data-rest="120">120с</button>
+                    </div>
+                  </div>
+                  <div class="session-progress">
+                    <div class="session-progress-top">
+                      <span class="muted">Прогресс тренировки</span>
+                      <span class="session-progress-value" id="sessionProgressValue">0 / 0</span>
+                    </div>
+                    <div class="stat-bar"><div class="stat-bar-fill lime" id="sessionProgressBar" style="width:0%"></div></div>
+                  </div>
+                  <div class="session-notes">
+                    <label class="muted small-label" for="sessionNote">Заметка к тренировке</label>
+                    <textarea id="sessionNote" class="input textarea" rows="3" placeholder="Как прошло? Что было тяжело?"></textarea>
+                    <div class="session-actions">
+                      <button class="btn-secondary" id="saveSessionNoteBtn">Сохранить заметку</button>
+                      <button class="btn-primary" id="finishWorkoutBtn">Завершить тренировку</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- CHAT TAB -->
+        <section class="tab-page" id="tab-chat">
+          <div class="page-stack chat-page-stack">
+            <div class="panel chat-shell">
+              <div class="chat-layout">
+                <div class="chat-sidebar">
+                  <div class="panel-header">
+                    <div>
+                      <p class="panel-kicker">ИИ-ТРЕНЕР</p>
+                      <h3 class="panel-title">Ассистент</h3>
+                    </div>
+                    <span class="pill lime-pill" id="chatModePill">Планировщик</span>
+                  </div>
+                  <p class="muted panel-lead">Ассистент учитывает ваш профиль, здоровье, цель и оборудование. Для реального ИИ-ответа добавьте API-ключ в настройках.</p>
+
+                  <div class="chat-context-card">
+                    <div class="chat-context-title">Контекст профиля</div>
+                    <div class="chat-context-list" id="chatContextList">
+                      <!-- JS render -->
+                    </div>
+                    <button class="btn-secondary btn-full" id="chatEditProfileBtn">Заполнить профиль</button>
+                  </div>
+
+                  <div class="chat-suggestions">
+                    <div class="chat-context-title">Быстрые запросы</div>
+                    <button class="suggestion-btn" data-quick-prompt="Проведи онбординг: задай мне вопросы, чтобы составить персональный план тренировок и питания.">Провести онбординг</button>
+                    <button class="suggestion-btn" data-quick-prompt="Составь мне тренировку на сегодня дома на 45 минут без прыжков.">Тренировка дома 45 мин</button>
+                    <button class="suggestion-btn" data-quick-prompt="Составь мне тренировку в зале на 60 минут, средний уровень.">Тренировка в зале 60 мин</button>
+                    <button class="suggestion-btn" data-quick-prompt="Составь меню на день с моим КБЖУ и простыми продуктами.">Меню на день</button>
+                    <button class="suggestion-btn" data-quick-prompt="У меня болит поясница. Какие упражнения исключить и чем заменить?">У меня болит спина</button>
+                    <button class="suggestion-btn" data-quick-prompt="Собери список покупок на основе моего плана питания.">Список покупок</button>
+                  </div>
+                </div>
+
+                <div class="chat-main">
+                  <div class="chat-main-header">
+                    <div class="chat-coach-id">
+                      <div class="coach-avatar">
+                        <span class="nav-icon" data-icon="spark"></span>
+                      </div>
+                      <div>
+                        <div class="chat-coach-name">MyCoach Ассистент</div>
+                        <div class="chat-coach-sub" id="chatCoachSub">Готов помочь с тренировкой и питанием</div>
+                      </div>
+                    </div>
+                    <div class="chat-main-actions">
+                      <button class="btn-ghost" id="clearChatBtn">Очистить чат</button>
+                    </div>
+                  </div>
+
+                  <div class="chat-messages" id="chatMessages" aria-live="polite">
+                    <!-- JS render -->
+                  </div>
+
+                  <div class="chat-composer">
+                    <div class="chat-input-wrap">
+                      <textarea id="chatInput" class="chat-input" rows="1" placeholder="Напишите ассистенту... Например: составь тренировку дома на 30 минут"></textarea>
+                      <button class="send-btn" id="sendChatBtn" aria-label="Отправить">
+                        <span class="nav-icon" data-icon="send"></span>
+                      </button>
+                    </div>
+                    <div class="chat-composer-hint">
+                      <span id="chatKeyHint">Режим без API-ключа: встроенный планировщик. Ключ можно добавить в настройках.</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- NUTRITION TAB -->
+        <section class="tab-page" id="tab-nutrition">
+          <div class="page-stack">
+            <div class="panel">
+              <div class="panel-header panel-header-wrap">
+                <div>
+                  <p class="panel-kicker">ПИТАНИЕ</p>
+                  <h3 class="panel-title">План питания и КБЖУ</h3>
+                  <p class="muted panel-lead">Цели по калориям и макросам, меню на день, замены продуктов и список покупок.</p>
+                </div>
+                <div class="header-actions">
+                  <button class="btn-secondary btn-compact" id="recalcNutritionBtn">Пересчитать КБЖУ</button>
+                  <button class="btn-primary btn-compact" id="generateMenuBtn">
+                    <span class="btn-icon" data-icon="spark"></span>
+                    <span>Собрать меню</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="stats-grid nutrition-stats">
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon lime" data-icon="flame"></span>
+                  <span class="stat-label">Калории</span>
+                </div>
+                <div class="stat-value" id="nutCalories">—</div>
+                <div class="stat-sub" id="nutCaloriesSub">цель на день</div>
+                <div class="stat-bar"><div class="stat-bar-fill lime" id="nutCaloriesBar" style="width:0%"></div></div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon blue" data-icon="protein"></span>
+                  <span class="stat-label">Белки</span>
+                </div>
+                <div class="stat-value" id="nutProtein">—</div>
+                <div class="stat-sub" id="nutProteinSub">грамм в день</div>
+                <div class="stat-bar"><div class="stat-bar-fill blue" id="nutProteinBar" style="width:0%"></div></div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon orange" data-icon="fat"></span>
+                  <span class="stat-label">Жиры</span>
+                </div>
+                <div class="stat-value" id="nutFat">—</div>
+                <div class="stat-sub" id="nutFatSub">грамм в день</div>
+                <div class="stat-bar"><div class="stat-bar-fill orange" id="nutFatBar" style="width:0%"></div></div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon purple" data-icon="carb"></span>
+                  <span class="stat-label">Углеводы</span>
+                </div>
+                <div class="stat-value" id="nutCarbs">—</div>
+                <div class="stat-sub" id="nutCarbsSub">грамм в день</div>
+                <div class="stat-bar"><div class="stat-bar-fill purple" id="nutCarbsBar" style="width:0%"></div></div>
+              </div>
+            </div>
+
+            <div class="grid-2 nutrition-layout">
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">МЕНЮ НА ДЕНЬ</p>
+                    <h3 class="panel-title">Приёмы пищи</h3>
+                  </div>
+                  <button class="btn-ghost" id="askMenuSwapBtn">Попросить замену</button>
+                </div>
+                <div class="meal-list" id="mealList">
+                  <!-- JS render -->
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">СПИСОК ПОКУПОК</p>
+                    <h3 class="panel-title">Продукты</h3>
+                  </div>
+                  <div class="header-actions">
+                    <button class="btn-ghost" id="addShoppingItemBtn">+ Добавить</button>
+                    <button class="btn-ghost" id="clearCheckedShoppingBtn">Убрать отмеченные</button>
+                  </div>
+                </div>
+                <div class="shopping-list" id="shoppingList">
+                  <!-- JS render -->
+                </div>
+                <div class="shopping-add-row" id="shoppingAddRow" style="display:none;">
+                  <input type="text" id="shoppingInput" class="input" placeholder="Например: гречка, йогурт, бананы">
+                  <button class="btn-small" id="shoppingSaveBtn">Добавить</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- PROGRESS TAB -->
+        <section class="tab-page" id="tab-progress">
+          <div class="page-stack">
+            <div class="panel">
+              <div class="panel-header panel-header-wrap">
+                <div>
+                  <p class="panel-kicker">ПРОГРЕСС</p>
+                  <h3 class="panel-title">Динамика и привычки</h3>
+                  <p class="muted panel-lead">Отслеживайте вес, замеры, тренировки и самочувствие — чтобы видеть реальный результат.</p>
+                </div>
+                <div class="header-actions">
+                  <button class="btn-secondary btn-compact" id="addWeightBtn">+ Вес</button>
+                  <button class="btn-primary btn-compact" id="addMeasurementBtn">+ Замеры</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon lime" data-icon="scale"></span>
+                  <span class="stat-label">Текущий вес</span>
+                </div>
+                <div class="stat-value" id="progWeight">—</div>
+                <div class="stat-sub" id="progWeightSub">нет данных</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon orange" data-icon="dumbbell"></span>
+                  <span class="stat-label">Тренировок</span>
+                </div>
+                <div class="stat-value" id="progWorkouts">0</div>
+                <div class="stat-sub" id="progWorkoutsSub">за всё время</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon purple" data-icon="streak"></span>
+                  <span class="stat-label">Серия</span>
+                </div>
+                <div class="stat-value" id="progStreak">0 дней</div>
+                <div class="stat-sub" id="progStreakSub">последовательность</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon blue" data-icon="calendar"></span>
+                  <span class="stat-label">Последняя тренировка</span>
+                </div>
+                <div class="stat-value small-value" id="progLastWorkout">—</div>
+                <div class="stat-sub" id="progLastWorkoutSub">пока нет записей</div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">ВЕС</p>
+                    <h3 class="panel-title">График веса</h3>
+                  </div>
+                  <span class="muted small-label" id="weightChartRange">последние записи</span>
+                </div>
+                <div class="chart-wrap">
+                  <svg id="weightChart" class="chart-svg" viewBox="0 0 600 260" preserveAspectRatio="none" aria-label="График веса"></svg>
+                </div>
+                <div class="history-list compact" id="weightHistoryList">
+                  <!-- JS render -->
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">ЗАМЕРЫ</p>
+                    <h3 class="panel-title">Параметры тела</h3>
+                  </div>
+                  <button class="btn-ghost" id="editMeasurementsBtn">Обновить</button>
+                </div>
+                <div class="measurements-grid" id="measurementsGrid">
+                  <!-- JS render -->
+                </div>
+                <div class="history-list compact" id="measurementHistoryList">
+                  <!-- JS render -->
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">ИСТОРИЯ ТРЕНИРОВОК</p>
+                    <h3 class="panel-title">Недавние сессии</h3>
+                  </div>
+                </div>
+                <div class="history-list" id="workoutHistoryList">
+                  <!-- JS render -->
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">САМОЧУВСТВИЕ</p>
+                    <h3 class="panel-title">Заметки и энергия</h3>
+                  </div>
+                </div>
+                <div class="history-list" id="wellnessHistoryList">
+                  <!-- JS render -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile bottom nav -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="Нижняя навигация">
+      <button class="bottom-nav-btn active" data-tab="today">
+        <span class="nav-icon" data-icon="home"></span>
+        <span class="bottom-nav-label">Сегодня</span>
+      </button>
+      <button class="bottom-nav-btn" data-tab="workouts">
+        <span class="nav-icon" data-icon="dumbbell"></span>
+        <span class="bottom-nav-label">Тренировки</span>
+      </button>
+      <button class="bottom-nav-btn bottom-nav-btn-primary" data-tab="chat" aria-label="Ассистент">
+        <span class="bottom-nav-primary-inner">
+          <span class="nav-icon" data-icon="spark"></span>
+        </span>
+        <span class="bottom-nav-label">Ассистент</span>
+      </button>
+      <button class="bottom-nav-btn" data-tab="nutrition">
+        <span class="nav-icon" data-icon="nutrition"></span>
+        <span class="bottom-nav-label">Питание</span>
+      </button>
+      <button class="bottom-nav-btn" data-tab="progress">
+        <span class="nav-icon" data-icon="chart"></span>
+        <span class="bottom-nav-label">Прогресс</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modalOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="panel-kicker" id="modalKicker"></p>
+          <h3 class="modal-title" id="modalTitle">Модальное окно</h3>
+        </div>
+        <button class="icon-btn" id="modalCloseBtn" aria-label="Закрыть">
+          <span class="nav-icon" data-icon="close"></span>
+        </button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
